@@ -3,49 +3,120 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Nova Shop — 3D Mini Store</title>
+<title>Zero-G Toy Bazaar — 3D Shop</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+
+<!-- Multi-layer 3D Universe Background -->
+<div class="universe" aria-hidden="true">
+  <div class="layer layer-nebula"></div>
+  <div class="layer layer-crystals" id="crystals"></div>
+  <div class="layer layer-grid"></div>
+  <div class="layer layer-stars" id="stars"></div>
+  <div class="layer layer-confetti" id="confetti"></div>
+  <div class="layer layer-vignette"></div>
+</div>
+
+<!-- Header -->
 <header class="hero">
-  <div class="hero-glow"></div>
-  <h1>NOVA <span>SHOP</span></h1>
-  <p>Interactive 3D mini store — add items, tweak quantities, checkout preview</p>
+  <div class="hero-top">
+    <div class="brand">
+      <span class="brand-star">✦</span>
+      <span class="brand-name">ZERO-G TOY BAZAAR</span>
+      <span class="brand-chip">3D · Zero Gravity · Never Stops</span>
+    </div>
+    <div class="hero-tag">Spin the carousel · Grab floating toys · 3D checkout</div>
+  </div>
+
+  <div class="hero-main">
+    <div class="hero-text">
+      <span class="pill">INTERACTIVE · 3D SHOP</span>
+      <h1>What's floating in your <span class="grad">bag</span>?</h1>
+      <p class="hero-desc">
+        Rotate the 3D carousel to browse zero-gravity products. Click any floating card,
+        watch your 3D trophy bag fill up, and preview a holographic checkout receipt.
+      </p>
+      <div class="chips">
+        <span>True 3D carousel</span>
+        <span>Floating trophy bag</span>
+        <span>Holographic receipt</span>
+        <span>localStorage</span>
+      </div>
+    </div>
+
+    <!-- 3D Tumbling "Hot Deal" Cube -->
+    <div class="deal-stage" aria-hidden="true">
+      <div class="deal-cube" id="dealCube">
+        <div class="deal-face f-front"><span class="deal-emoji" id="dealEmoji">🎁</span><span class="deal-label">HOT DEAL</span></div>
+        <div class="deal-face f-back"><span class="deal-emoji">✨</span><span class="deal-label">50% OFF</span></div>
+        <div class="deal-face f-right"><span class="deal-emoji">🛸</span><span class="deal-label">NEW</span></div>
+        <div class="deal-face f-left"><span class="deal-emoji">💎</span><span class="deal-label">VIP</span></div>
+        <div class="deal-face f-top"><span class="deal-emoji">⭐</span><span class="deal-label">TOP</span></div>
+        <div class="deal-face f-bottom"><span class="deal-emoji">🌈</span><span class="deal-label">COLOR</span></div>
+      </div>
+    </div>
+  </div>
 </header>
 
-<main>
-  <section id="catalogue" class="catalogue" aria-label="Product catalogue"></section>
+<!-- 3D Circular Carousel -->
+<section class="carousel-section">
+  <h2 class="section-label">◈ Spin the 3D Carousel ◈</h2>
+  <div class="carousel-stage" id="carouselStage">
+    <div class="carousel-ring" id="carouselRing"></div>
+  </div>
+  <div class="carousel-controls">
+    <button id="spinLeft" class="spin-btn">⟲ Rotate Left</button>
+    <button id="spinRight" class="spin-btn">Rotate Right ⟳</button>
+  </div>
+</section>
 
-  <section class="cart-panel">
-    <div class="cart-head">
-      <h2>Your Cart</h2>
-      <span id="cart-count" class="badge">0 items</span>
+<!-- Main Grid + Live 3D Trophy Bag -->
+<main class="shop-layout">
+  <section class="catalogue-wrap">
+    <h2 class="section-label">◈ Floating Catalogue ◈</h2>
+    <div id="catalogue" class="catalogue" aria-label="Product catalogue"></div>
+  </section>
+
+  <aside class="trophy-bag" id="trophyBag">
+    <div class="bag-header">
+      <h2>🏆 Trophy Bag</h2>
+      <span id="cart-count" class="bag-count">0</span>
     </div>
-    <div id="cart-empty" class="empty">Your cart is empty — add something colourful ✨</div>
-    <table id="cart-table" class="cart-table" hidden>
+
+    <!-- Orbiting item bubbles -->
+    <div class="orbit-zone" id="orbitZone"></div>
+
+    <div id="cart-empty" class="empty-msg">Bag is floating empty — grab something! 🌌</div>
+
+    <table id="cart-table" class="bag-table" hidden>
       <thead>
-        <tr><th>Item</th><th>Qty</th><th>Line Total</th><th></th></tr>
+        <tr><th>Toy</th><th>Qty</th><th>Total</th><th></th></tr>
       </thead>
       <tbody id="cart-body"></tbody>
     </table>
-    <div id="totals" class="totals" hidden>
+
+    <div id="totals" class="bag-totals" hidden>
       <div class="row"><span>Subtotal</span><span id="subtotal">₹0</span></div>
       <div class="row"><span>Delivery</span><span id="delivery">₹0</span></div>
       <div class="row grand"><span>Total</span><span id="total">₹0</span></div>
     </div>
-    <button id="checkout-btn" class="checkout-btn" disabled>Preview Checkout</button>
-  </section>
+
+    <button id="checkout-btn" class="checkout-btn" disabled>🔮 Holographic Checkout</button>
+  </aside>
 </main>
 
-<dialog id="checkout-dialog" class="checkout-dialog">
-  <div class="dialog-inner">
-    <h3>Checkout Preview</h3>
-    <p class="demo-note">⚠️ Demonstration only — no payment is taken and no card details are collected.</p>
-    <ul id="summary-list" class="summary-list"></ul>
-    <div class="dialog-total"><span>Total</span><span id="dialog-total">₹0</span></div>
-    <div class="dialog-actions">
-      <button id="close-dialog" class="ghost-btn">Close</button>
-      <button id="clear-cart" class="danger-btn">Clear Cart</button>
+<!-- Holographic Receipt Dialog -->
+<dialog id="checkout-dialog" class="receipt-dialog">
+  <div class="receipt-inner">
+    <div class="receipt-stamp">★ DEMO ★</div>
+    <h3>Holographic Receipt</h3>
+    <p class="demo-note">⚠️ Demonstration only — no payment is taken, no card details requested.</p>
+    <ul id="summary-list" class="receipt-list"></ul>
+    <div class="receipt-total"><span>TOTAL</span><span id="dialog-total">₹0</span></div>
+    <div class="receipt-actions">
+      <button id="close-dialog" class="ghost-btn">Keep Floating</button>
+      <button id="clear-cart" class="danger-btn">Empty Bag</button>
     </div>
   </div>
 </dialog>
