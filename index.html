@@ -1,0 +1,55 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nova Shop — 3D Mini Store</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-glow"></div>
+  <h1>NOVA <span>SHOP</span></h1>
+  <p>Interactive 3D mini store — add items, tweak quantities, checkout preview</p>
+</header>
+
+<main>
+  <section id="catalogue" class="catalogue" aria-label="Product catalogue"></section>
+
+  <section class="cart-panel">
+    <div class="cart-head">
+      <h2>Your Cart</h2>
+      <span id="cart-count" class="badge">0 items</span>
+    </div>
+    <div id="cart-empty" class="empty">Your cart is empty — add something colourful ✨</div>
+    <table id="cart-table" class="cart-table" hidden>
+      <thead>
+        <tr><th>Item</th><th>Qty</th><th>Line Total</th><th></th></tr>
+      </thead>
+      <tbody id="cart-body"></tbody>
+    </table>
+    <div id="totals" class="totals" hidden>
+      <div class="row"><span>Subtotal</span><span id="subtotal">₹0</span></div>
+      <div class="row"><span>Delivery</span><span id="delivery">₹0</span></div>
+      <div class="row grand"><span>Total</span><span id="total">₹0</span></div>
+    </div>
+    <button id="checkout-btn" class="checkout-btn" disabled>Preview Checkout</button>
+  </section>
+</main>
+
+<dialog id="checkout-dialog" class="checkout-dialog">
+  <div class="dialog-inner">
+    <h3>Checkout Preview</h3>
+    <p class="demo-note">⚠️ Demonstration only — no payment is taken and no card details are collected.</p>
+    <ul id="summary-list" class="summary-list"></ul>
+    <div class="dialog-total"><span>Total</span><span id="dialog-total">₹0</span></div>
+    <div class="dialog-actions">
+      <button id="close-dialog" class="ghost-btn">Close</button>
+      <button id="clear-cart" class="danger-btn">Clear Cart</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
