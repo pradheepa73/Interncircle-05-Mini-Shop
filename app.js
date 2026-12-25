@@ -15,17 +15,24 @@ const products = [
 const DELIVERY_FEE = 40;
 const FREE_DELIVERY_MIN = 500;
 const STORAGE_KEY = "nova_shop_cart";
-const CAROUSEL_RADIUS = 520; /* Bigger radius = cards spread out around a clear circle */
+
+const ORBIT_RADIUS = 400;
+const RING_TILT_DEG = -12;
 
 let cart = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-let carouselIndex = 0;
+let rotation = 0;
+let autoRotate = true;
+let dragging = false;
+let dragStartX = 0;
+let dragStartRot = 0;
+let focusedIndex = 0;
+let rafId = null;
 
-/* ===== Helpers ===== */
 const money = (n) =>
   n.toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 const findProduct = (id) => products.find((p) => p.id === Number(id));
 
-/* ===== Cart operations ===== */
+/* ===== Cart ===== */
 function addToCart(id) { cart[id] = (cart[id] || 0) + 1; save(); }
 function changeQuantity(id, delta) {
   cart[id] = (cart[id] || 0) + delta;
@@ -39,7 +46,7 @@ function save() {
   render();
 }
 
-/* ===== Totals (reduce) ===== */
+/* ===== Totals ===== */
 function totals() {
   const subtotal = Object.keys(cart).reduce((sum, id) => {
     const p = findProduct(id);
@@ -49,7 +56,7 @@ function totals() {
   return { subtotal, delivery, total: subtotal + delivery };
 }
 
-/* ===== Render Catalogue ===== */
+/* ===== Catalogue ===== */
 function renderCatalogue() {
   const el = document.getElementById("catalogue");
   el.innerHTML = products.map((p) => `
@@ -62,41 +69,122 @@ function renderCatalogue() {
     </article>`).join("");
 }
 
-/* ===== Render 3D Carousel (FIXED) ===== */
-function renderCarousel() {
-  const ring = document.getElementById("carouselRing");
+/* ===== Planet System ===== */
+function getRadius() {
+  return window.innerWidth < 760 ? 230 : ORBIT_RADIUS;
+}
+
+function buildPlanetSystem() {
+  const ring = document.getElementById("orbitRing");
   const count = products.length;
+  const radius = getRadius();
   const step = 360 / count;
 
   ring.innerHTML = products.map((p, i) => {
     const angle = step * i;
     return `
-      <div class="carousel-card" data-id="${p.id}"
-           style="transform: rotateY(${angle}deg) translateZ(${CAROUSEL_RADIUS}px)">
-        <div class="cc-orb" style="background:linear-gradient(135deg, ${p.color}, ${p.color}aa)">${p.icon}</div>
-        <h4>${p.name}</h4>
-        <div class="cc-price">${money(p.price)}</div>
-        <button class="cc-btn" data-id="${p.id}">Grab 🛸</button>
+      <div class="orbit-planet" data-id="${p.id}" data-index="${i}"
+           style="transform: rotateY(${angle}deg) translateZ(${radius}px);">
+        <div class="planet-billboard"
+             style="background: radial-gradient(circle at 35% 30%, ${p.color}, ${p.color}aa 55%, #0a0618 100%);">
+          <span class="p-icon">${p.icon}</span>
+          <span class="p-name">${p.name}</span>
+          <span class="p-price">${money(p.price)}</span>
+        </div>
       </div>`;
   }).join("");
 
-  updateCarousel();
+  updatePlanetTransforms();
+  startAutoRotate();
 }
 
-function updateCarousel() {
-  const step = 360 / products.length;
-  const ring = document.getElementById("carouselRing");
-  /* Tilt ring slightly (rotateX -12deg) and pull forward so front card is large & clear */
-  ring.style.transform =
-    `translateZ(-${CAROUSEL_RADIUS}px) rotateX(-12deg) rotateY(${-carouselIndex * step}deg)`;
+function updatePlanetTransforms() {
+  const ring = document.getElementById("orbitRing");
+  const count = products.length;
+  const step = 360 / count;
 
-  const counter = document.getElementById("carouselCounter");
-  if (counter) {
-    counter.textContent = `${(carouselIndex % products.length + products.length) % products.length + 1} / ${products.length}`;
+  ring.style.transform = `rotateX(${RING_TILT_DEG}deg) rotateY(${rotation}deg)`;
+
+  let bestIndex = 0;
+  let bestDist = 999;
+
+  document.querySelectorAll(".orbit-planet").forEach((el, i) => {
+    const planetAngle = step * i + rotation;
+    let a = ((planetAngle % 360) + 540) % 360 - 180;
+    const dist = Math.abs(a);
+    if (dist < bestDist) { bestDist = dist; bestIndex = i; }
+
+    const isFront = dist < (step / 2);
+    el.classList.toggle("focused", isFront);
+
+    const depth = (Math.cos(a * Math.PI / 180) + 1) / 2;
+    const scale = 0.6 + 0.85 * depth;
+    const opacity = 0.55 + 0.45 * depth;
+    const brightness = 0.8 + 0.4 * depth;
+
+    const billboard = el.querySelector(".planet-billboard");
+    if (billboard) {
+      billboard.style.transform =
+        `rotateY(${-(step * i + rotation)}deg) rotateX(${-RING_TILT_DEG}deg) scale(${scale})`;
+      billboard.style.opacity = opacity;
+      billboard.style.filter = `brightness(${brightness})`;
+    }
+
+    el.style.zIndex = String(10 + Math.round(depth * 100));
+  });
+
+  focusedIndex = bestIndex;
+  updateFocusCard();
+}
+
+function updateFocusCard() {
+  const p = products[focusedIndex];
+  if (!p) return;
+  const orb = document.getElementById("focusOrb");
+  orb.textContent = p.icon;
+  orb.style.background = `linear-gradient(135deg, ${p.color}, ${p.color}aa)`;
+  document.getElementById("focusName").textContent = p.name;
+  document.getElementById("focusCat").textContent = p.category;
+  document.getElementById("focusPrice").textContent = money(p.price);
+  document.getElementById("focusAdd").dataset.id = p.id;
+}
+
+function startAutoRotate() {
+  cancelAnimationFrame(rafId);
+  let last = performance.now();
+  function loop(now) {
+    const dt = now - last;
+    last = now;
+    if (autoRotate && !dragging) {
+      rotation += dt * 0.012;
+      updatePlanetTransforms();
+    }
+    rafId = requestAnimationFrame(loop);
   }
+  rafId = requestAnimationFrame(loop);
 }
 
-/* ===== Render Cart ===== */
+function initDrag() {
+  const stage = document.getElementById("planetStage");
+  stage.addEventListener("pointerdown", (e) => {
+    dragging = true;
+    dragStartX = e.clientX;
+    dragStartRot = rotation;
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - dragStartX;
+    rotation = dragStartRot + dx * 0.4;
+    updatePlanetTransforms();
+  });
+  const endDrag = () => { dragging = false; };
+  stage.addEventListener("pointerup", endDrag);
+  stage.addEventListener("pointercancel", endDrag);
+  stage.addEventListener("pointerleave", endDrag);
+}
+
+/* ===== Cart render ===== */
 function renderCart() {
   const tbody = document.getElementById("cart-body");
   const table = document.getElementById("cart-table");
@@ -104,7 +192,6 @@ function renderCart() {
   const emptyEl = document.getElementById("cart-empty");
   const countEl = document.getElementById("cart-count");
   const checkoutBtn = document.getElementById("checkout-btn");
-  const orbitZone = document.getElementById("orbitZone");
 
   const ids = Object.keys(cart);
   const totalItems = ids.reduce((s, id) => s + cart[id], 0);
@@ -115,26 +202,13 @@ function renderCart() {
     table.hidden = true;
     totalsEl.hidden = true;
     checkoutBtn.disabled = true;
-    orbitZone.classList.remove("active");
-    orbitZone.innerHTML = "";
     return;
   }
-
   emptyEl.hidden = true;
   table.hidden = false;
   totalsEl.hidden = false;
   checkoutBtn.disabled = false;
 
-  /* Orbiting item bubbles */
-  orbitZone.classList.add("active");
-  orbitZone.innerHTML = ids.slice(0, 6).map((id, i) => {
-    const p = findProduct(id);
-    return `<div class="orbit-bubble"
-      style="background:linear-gradient(135deg, ${p.color}, ${p.color}aa);
-             animation-delay:${-i}s">${p.icon}</div>`;
-  }).join("");
-
-  /* Cart table rows */
   tbody.innerHTML = ids.map((id) => {
     const p = findProduct(id);
     const qty = cart[id];
@@ -161,7 +235,38 @@ function renderCart() {
 
 function render() { renderCart(); }
 
-/* ===== Checkout Receipt ===== */
+/* ===== Fly-to-bag ===== */
+function flyToBag(product) {
+  const bag = document.getElementById("trophyBag");
+  const bagRect = bag.getBoundingClientRect();
+  const orb = document.createElement("div");
+  orb.className = "flying-orb";
+  orb.textContent = product.icon;
+  orb.style.background = `linear-gradient(135deg, ${product.color}, ${product.color}aa)`;
+  orb.style.left = (window.innerWidth / 2 - 30) + "px";
+  orb.style.top = (window.innerHeight / 2 - 30) + "px";
+  document.body.appendChild(orb);
+
+  const targetX = bagRect.left + bagRect.width / 2 - 30;
+  const targetY = bagRect.top + 40;
+
+  requestAnimationFrame(() => {
+    orb.style.transition = "all 0.8s cubic-bezier(.4,0,.2,1)";
+    orb.style.left = targetX + "px";
+    orb.style.top = targetY + "px";
+    orb.style.transform = "scale(0.4) rotate(360deg)";
+    orb.style.opacity = "0.3";
+  });
+
+  setTimeout(() => {
+    orb.remove();
+    const badge = document.getElementById("cart-count");
+    badge.classList.add("bump");
+    setTimeout(() => badge.classList.remove("bump"), 400);
+  }, 820);
+}
+
+/* ===== Checkout ===== */
 function openCheckout() {
   const dialog = document.getElementById("checkout-dialog");
   const list = document.getElementById("summary-list");
@@ -174,9 +279,8 @@ function openCheckout() {
   dialog.showModal();
 }
 
-/* ===== Background Builder ===== */
+/* ===== Background ===== */
 function buildUniverse() {
-  /* Twinkling stars */
   const starsEl = document.getElementById("stars");
   for (let i = 0; i < 80; i++) {
     const s = document.createElement("span");
@@ -187,36 +291,17 @@ function buildUniverse() {
     starsEl.appendChild(s);
   }
 
-  /* Floating 3D crystals */
-  const crystalsEl = document.getElementById("crystals");
-  const emojis = ["🎁", "💎", "🛸", "⭐", "🌈", "🎈", "🧸"];
-  for (let i = 0; i < 8; i++) {
-    const c = document.createElement("div");
-    c.className = "crystal";
-    c.style.left = Math.random() * 100 + "%";
-    c.style.animationDuration = (16 + Math.random() * 14) + "s";
-    c.style.animationDelay = -Math.random() * 20 + "s";
-    const emoji = emojis[i % emojis.length];
-    c.innerHTML = `
-      <div class="c-face c1">${emoji}</div>
-      <div class="c-face c2">${emoji}</div>
-      <div class="c-face c3">${emoji}</div>
-      <div class="c-face c4">${emoji}</div>
-      <div class="c-face c5">${emoji}</div>
-      <div class="c-face c6">${emoji}</div>`;
-    crystalsEl.appendChild(c);
-  }
-
-  /* Falling neon confetti */
   const confEl = document.getElementById("confetti");
-  const palette = ["#2ee6ff", "#9b7bff", "#ff5ca8", "#fbbf24", "#a3e635"];
-  for (let i = 0; i < 30; i++) {
+  const palette = ["#2ee6ff", "#9b7bff", "#ff5ca8", "#fbbf24", "#a3e635", "#ff8c42"];
+  for (let i = 0; i < 36; i++) {
     const p = document.createElement("span");
     p.style.left = Math.random() * 100 + "%";
     p.style.background = palette[i % palette.length];
-    p.style.width = (4 + Math.random() * 5) + "px";
-    p.style.height = (8 + Math.random() * 10) + "px";
-    p.style.borderRadius = Math.random() > 0.5 ? "50%" : "3px";
+    const isSparkle = i % 3 === 0;
+    p.style.width = isSparkle ? "4px" : (4 + Math.random() * 5) + "px";
+    p.style.height = isSparkle ? "4px" : (8 + Math.random() * 10) + "px";
+    p.style.borderRadius = isSparkle ? "50%" : (Math.random() > 0.5 ? "50%" : "3px");
+    p.style.boxShadow = isSparkle ? "0 0 10px currentColor" : "none";
     p.style.animationDuration = (8 + Math.random() * 10) + "s";
     p.style.animationDelay = Math.random() * 10 + "s";
     confEl.appendChild(p);
@@ -225,28 +310,71 @@ function buildUniverse() {
 
 /* ===== Events ===== */
 document.addEventListener("click", (e) => {
-  const btn = e.target.closest("button");
-  if (!btn) return;
-  const id = btn.dataset.id;
-
-  if (btn.classList.contains("add-btn") || btn.classList.contains("cc-btn")) {
+  const addBtn = e.target.closest(".add-btn");
+  if (addBtn) {
+    const id = addBtn.dataset.id;
+    const p = findProduct(id);
     addToCart(id);
-    const original = btn.textContent;
-    btn.textContent = "✓ Added";
-    setTimeout(() => (btn.textContent = original), 900);
+    if (p) flyToBag(p);
+    const original = addBtn.textContent;
+    addBtn.textContent = "✓ Added";
+    setTimeout(() => (addBtn.textContent = original), 900);
+    return;
   }
-  if (btn.dataset.action === "inc") changeQuantity(id, 1);
-  if (btn.dataset.action === "dec") changeQuantity(id, -1);
-  if (btn.dataset.action === "remove") removeItem(id);
+
+  const actionBtn = e.target.closest("[data-action]");
+  if (actionBtn) {
+    const id = actionBtn.dataset.id;
+    if (actionBtn.dataset.action === "inc") changeQuantity(id, 1);
+    if (actionBtn.dataset.action === "dec") changeQuantity(id, -1);
+    if (actionBtn.dataset.action === "remove") removeItem(id);
+    return;
+  }
+
+  const planet = e.target.closest(".orbit-planet");
+  if (planet) {
+    const idx = Number(planet.dataset.index);
+    const targetAngle = -((360 / products.length) * idx);
+    const current = rotation % 360;
+    let diff = targetAngle - current;
+    diff = ((diff + 540) % 360) - 180;
+    animateRotation(rotation + diff);
+  }
 });
 
-document.getElementById("spinLeft").addEventListener("click", () => {
-  carouselIndex -= 1;
-  updateCarousel();
+function animateRotation(target) {
+  autoRotate = false;
+  const start = rotation;
+  const duration = 700;
+  const t0 = performance.now();
+  function step(now) {
+    const t = Math.min(1, (now - t0) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    rotation = start + (target - start) * eased;
+    updatePlanetTransforms();
+    if (t < 1) requestAnimationFrame(step);
+    else setTimeout(() => (autoRotate = true), 1500);
+  }
+  requestAnimationFrame(step);
+}
+
+document.getElementById("focusPrev").addEventListener("click", () => {
+  const count = products.length;
+  const targetIdx = (focusedIndex - 1 + count) % count;
+  const targetAngle = -((360 / count) * targetIdx);
+  const current = rotation % 360;
+  let diff = targetAngle - current;
+  diff = ((diff + 540) % 360) - 180;
+  animateRotation(rotation + diff);
 });
-document.getElementById("spinRight").addEventListener("click", () => {
-  carouselIndex += 1;
-  updateCarousel();
+document.getElementById("focusNext").addEventListener("click", () => {
+  const count = products.length;
+  const targetIdx = (focusedIndex + 1) % count;
+  const targetAngle = -((360 / count) * targetIdx);
+  const current = rotation % 360;
+  let diff = targetAngle - current;
+  diff = ((diff + 540) % 360) - 180;
+  animateRotation(rotation + diff);
 });
 
 document.getElementById("checkout-btn").addEventListener("click", openCheckout);
@@ -258,8 +386,13 @@ document.getElementById("clear-cart").addEventListener("click", () => {
   document.getElementById("checkout-dialog").close();
 });
 
+window.addEventListener("resize", () => {
+  buildPlanetSystem();
+});
+
 /* ===== Init ===== */
 buildUniverse();
 renderCatalogue();
-renderCarousel();
+buildPlanetSystem();
+initDrag();
 render();

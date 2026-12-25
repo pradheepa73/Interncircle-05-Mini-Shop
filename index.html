@@ -3,54 +3,51 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Zero-G Toy Bazaar — 3D Shop</title>
+<title>Zero-G Toy Planet — 3D Shop</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<!-- Multi-layer 3D Universe Background -->
+<!-- Multi-layer animated universe background -->
 <div class="universe" aria-hidden="true">
   <div class="layer layer-nebula"></div>
-  <div class="layer layer-crystals" id="crystals"></div>
-  <div class="layer layer-grid"></div>
   <div class="layer layer-stars" id="stars"></div>
   <div class="layer layer-confetti" id="confetti"></div>
   <div class="layer layer-vignette"></div>
 </div>
 
-<!-- Header -->
 <header class="hero">
   <div class="hero-top">
     <div class="brand">
       <span class="brand-star">✦</span>
-      <span class="brand-name">ZERO-G TOY BAZAAR</span>
-      <span class="brand-chip">3D · Zero Gravity · Never Stops</span>
+      <span class="brand-name">ZERO-G TOY PLANET</span>
+      <span class="brand-chip">3D · Orbiting Products · Never Stops</span>
     </div>
-    <div class="hero-tag">Spin the carousel · Grab floating toys · 3D checkout</div>
+    <div class="hero-tag">Drag to spin · Click a planet · Grab it</div>
   </div>
 
   <div class="hero-main">
     <div class="hero-text">
       <span class="pill">INTERACTIVE · 3D SHOP</span>
-      <h1>What's floating in your <span class="grad">bag</span>?</h1>
+      <h1>Pick a <span class="grad">planet</span>, grab a toy</h1>
       <p class="hero-desc">
-        Rotate the 3D carousel to browse zero-gravity products. Click any floating card,
-        watch your 3D trophy bag fill up, and preview a holographic checkout receipt.
+        Ten zero-gravity toys orbit the Nova sun in real 3D space.
+        Every planet shows its name and price clearly — drag to spin,
+        click the glowing planet in front, and watch it fly into your Trophy Bag.
       </p>
       <div class="chips">
-        <span>True 3D carousel</span>
-        <span>Floating trophy bag</span>
+        <span>Real 3D orbit</span>
+        <span>Drag to spin</span>
+        <span>Fly-to-bag animation</span>
         <span>Holographic receipt</span>
-        <span>localStorage</span>
       </div>
     </div>
 
-    <!-- 3D Tumbling "Hot Deal" Cube -->
     <div class="deal-stage" aria-hidden="true">
-      <div class="deal-cube" id="dealCube">
-        <div class="deal-face f-front"><span class="deal-emoji" id="dealEmoji">🎁</span><span class="deal-label">HOT DEAL</span></div>
-        <div class="deal-face f-back"><span class="deal-emoji">✨</span><span class="deal-label">50% OFF</span></div>
-        <div class="deal-face f-right"><span class="deal-emoji">🛸</span><span class="deal-label">NEW</span></div>
+      <div class="deal-cube">
+        <div class="deal-face f-front"><span class="deal-emoji">🛍️</span><span class="deal-label">SHOP</span></div>
+        <div class="deal-face f-back"><span class="deal-emoji">✨</span><span class="deal-label">NEW</span></div>
+        <div class="deal-face f-right"><span class="deal-emoji">🎁</span><span class="deal-label">DEAL</span></div>
         <div class="deal-face f-left"><span class="deal-emoji">💎</span><span class="deal-label">VIP</span></div>
         <div class="deal-face f-top"><span class="deal-emoji">⭐</span><span class="deal-label">TOP</span></div>
         <div class="deal-face f-bottom"><span class="deal-emoji">🌈</span><span class="deal-label">COLOR</span></div>
@@ -59,22 +56,33 @@
   </div>
 </header>
 
-<!-- 3D Circular Carousel -->
-<section class="carousel-section">
-  <h2 class="section-label">◈ Spin the 3D Carousel ◈</h2>
-  <div class="carousel-stage" id="carouselStage">
-    <div class="carousel-ring" id="carouselRing"></div>
+<section class="planet-section">
+  <h2 class="section-label">◈ Zero-G Toy Planet ◈</h2>
+
+  <div class="planet-stage" id="planetStage">
+    <div class="orbit-track"></div>
+    <div class="sun" aria-hidden="true"></div>
+    <div class="orbit-ring" id="orbitRing"></div>
   </div>
-  <div class="carousel-controls">
-    <button id="spinLeft" class="spin-btn">⟲ Rotate Left</button>
-    <button id="spinRight" class="spin-btn">Rotate Right ⟳</button>
+
+  <div class="focus-card" id="focusCard">
+    <div class="focus-orb" id="focusOrb">🎁</div>
+    <div class="focus-info">
+      <h3 id="focusName">Toy Name</h3>
+      <div class="focus-cat" id="focusCat">Category</div>
+      <div class="focus-price" id="focusPrice">₹0</div>
+    </div>
+    <div class="focus-actions">
+      <button id="focusPrev" class="ghost-btn">‹ Prev</button>
+      <button id="focusNext" class="ghost-btn">Next ›</button>
+      <button id="focusAdd" class="add-btn">Grab 🛸</button>
+    </div>
   </div>
 </section>
 
-<!-- Main Grid + Live 3D Trophy Bag -->
 <main class="shop-layout">
   <section class="catalogue-wrap">
-    <h2 class="section-label">◈ Floating Catalogue ◈</h2>
+    <h2 class="section-label">◈ All Toys ◈</h2>
     <div id="catalogue" class="catalogue" aria-label="Product catalogue"></div>
   </section>
 
@@ -83,30 +91,22 @@
       <h2>🏆 Trophy Bag</h2>
       <span id="cart-count" class="bag-count">0</span>
     </div>
-
-    <!-- Orbiting item bubbles -->
-    <div class="orbit-zone" id="orbitZone"></div>
-
-    <div id="cart-empty" class="empty-msg">Bag is floating empty — grab something! 🌌</div>
-
+    <div id="cart-empty" class="empty-msg">Bag is floating empty — grab a planet 🌌</div>
     <table id="cart-table" class="bag-table" hidden>
       <thead>
         <tr><th>Toy</th><th>Qty</th><th>Total</th><th></th></tr>
       </thead>
       <tbody id="cart-body"></tbody>
     </table>
-
     <div id="totals" class="bag-totals" hidden>
       <div class="row"><span>Subtotal</span><span id="subtotal">₹0</span></div>
       <div class="row"><span>Delivery</span><span id="delivery">₹0</span></div>
       <div class="row grand"><span>Total</span><span id="total">₹0</span></div>
     </div>
-
     <button id="checkout-btn" class="checkout-btn" disabled>🔮 Holographic Checkout</button>
   </aside>
 </main>
 
-<!-- Holographic Receipt Dialog -->
 <dialog id="checkout-dialog" class="receipt-dialog">
   <div class="receipt-inner">
     <div class="receipt-stamp">★ DEMO ★</div>
